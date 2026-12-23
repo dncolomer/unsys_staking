@@ -2,6 +2,7 @@
 name = "unsys_staking"
 version = "0.1.0"
 description = "UNSYS Staking Program"
+license = "ISC"
 edition = "2021"
 
 [lib]
