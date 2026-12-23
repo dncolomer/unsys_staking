@@ -86,4 +86,4 @@ mainnet-addresses.json
 
 ## License
 
-ISC
+[ISC](LICENSE)
