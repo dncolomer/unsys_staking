@@ -29,22 +29,10 @@ export const Header: FC = () => {
           </div>
           <nav className="hidden md:flex space-x-8">
             <a
-              href="#dividend"
+              href="#existing-positions"
               className="text-gray-300 hover:text-white transition-colors"
             >
-              Dividend Staking
-            </a>
-            <a
-              href="#partnership"
-              className="text-gray-300 hover:text-white transition-colors"
-            >
-              Partnership
-            </a>
-            <a
-              href="#data-provider"
-              className="text-gray-300 hover:text-white transition-colors"
-            >
-              Data Provider
+              Existing positions
             </a>
           </nav>
           {mounted ? (

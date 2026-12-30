@@ -3,43 +3,21 @@
 import { FC, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { DataProviderStake } from "@/lib/program";
-import {
-  formatUnsys,
-  DATA_PROVIDER_MIN,
-  UNSYS_DECIMALS,
-} from "@/lib/constants";
+import { formatUnsys } from "@/lib/constants";
 
 interface Props {
   stake: DataProviderStake | null;
-  onStake: (amount: number) => Promise<void>;
   onUnstake: () => Promise<void>;
 }
 
-const MIN_STAKE_DISPLAY = DATA_PROVIDER_MIN / 10 ** UNSYS_DECIMALS;
-
 export const DataProviderStaking: FC<Props> = ({
   stake,
-  onStake,
   onUnstake,
 }) => {
   const { connected } = useWallet();
-  const [amount, setAmount] = useState(MIN_STAKE_DISPLAY.toString());
   const [loading, setLoading] = useState(false);
 
   const hasStake = stake?.isInitialized && stake.stakedAmount > 0n;
-
-  const handleStake = async () => {
-    const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) return;
-
-    setLoading(true);
-    try {
-      await onStake(parsedAmount);
-      setAmount(MIN_STAKE_DISPLAY.toString());
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleUnstake = async () => {
     setLoading(true);
@@ -50,21 +28,16 @@ export const DataProviderStaking: FC<Props> = ({
     }
   };
 
+  if (!connected || !hasStake) return null;
+
   return (
     <div
       id="data-provider"
       className="bg-gray-800 rounded-xl p-6 border border-gray-700"
     >
       <h2 className="text-xl font-bold text-white mb-4">
-        Data Provider Registration
+        Data Provider Position
       </h2>
-      <p className="text-gray-400 text-sm mb-6">
-        Register as a data provider by staking{" "}
-        {formatUnsys(BigInt(DATA_PROVIDER_MIN))} UNSYS. Data providers supply
-        external data to the network and must be validated by an admin before
-        becoming active.
-      </p>
-
       {/* Status indicator */}
       <div className="mb-6 p-4 bg-gray-900 rounded-lg border border-gray-700">
         <div className="flex items-center justify-between">
@@ -88,7 +61,7 @@ export const DataProviderStaking: FC<Props> = ({
 
       {!connected ? (
         <div className="text-center py-8 text-gray-500">
-          Connect your wallet to register
+          Connect your wallet to view existing positions.
         </div>
       ) : hasStake ? (
         <div className="space-y-4">
@@ -131,38 +104,7 @@ export const DataProviderStaking: FC<Props> = ({
             </p>
           )}
         </div>
-      ) : (
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm text-gray-400 mb-2">
-              Amount (UNSYS) - Min {formatUnsys(BigInt(DATA_PROVIDER_MIN))}
-            </label>
-            <input
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder={MIN_STAKE_DISPLAY.toString()}
-              min={MIN_STAKE_DISPLAY}
-              className="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500"
-            />
-          </div>
-
-          <button
-            onClick={handleStake}
-            disabled={
-              loading || !amount || parseFloat(amount) < MIN_STAKE_DISPLAY
-            }
-            className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white font-semibold py-3 px-4 rounded-lg transition-colors"
-          >
-            {loading ? "Processing..." : "Register as Data Provider"}
-          </button>
-
-          <p className="text-xs text-gray-500 text-center">
-            After staking, an admin must validate your registration before you
-            can provide data.
-          </p>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 };

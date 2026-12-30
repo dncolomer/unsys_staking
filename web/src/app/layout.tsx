@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "UNSYS Staking",
-  description: "Stake UNSYS tokens to earn dividends and partner benefits",
+  description: "$UNSYS staking is closed to new participation",
 };
 
 export default function RootLayout({
