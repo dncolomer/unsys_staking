@@ -3,18 +3,10 @@
 import { FC, useState } from "react";
 import { useWallet, useConnection } from "@solana/wallet-adapter-react";
 import { PartnershipStake } from "@/lib/program";
-import {
-  formatUnsys,
-  formatUsdc,
-  PARTNERSHIP_TIER_1,
-  PARTNERSHIP_TIER_2,
-  PARTNERSHIP_TIER_3,
-  UNSYS_DECIMALS,
-} from "@/lib/constants";
+import { formatUnsys, formatUsdc } from "@/lib/constants";
 
 interface Props {
   stake: PartnershipStake | null;
-  onStake: (amount: number) => Promise<void>;
   onUnstake: () => Promise<void>;
   onClaimReferral: () => Promise<void>;
   onClose: () => Promise<void>;
@@ -22,20 +14,18 @@ interface Props {
 
 // Tier thresholds: 1M/2M/5M UNSYS tokens
 const TIER_INFO = [
-  { tier: 1, min: PARTNERSHIP_TIER_1, share: "10%", label: "Bronze" },
-  { tier: 2, min: PARTNERSHIP_TIER_2, share: "30%", label: "Silver" },
-  { tier: 3, min: PARTNERSHIP_TIER_3, share: "50%", label: "Gold" },
+  { tier: 1, share: "10%", label: "Bronze" },
+  { tier: 2, share: "30%", label: "Silver" },
+  { tier: 3, share: "50%", label: "Gold" },
 ];
 
 export const PartnershipStaking: FC<Props> = ({
   stake,
-  onStake,
   onUnstake,
   onClaimReferral,
   onClose,
 }) => {
   const { connected, publicKey } = useWallet();
-  const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
 
   const hasStake = stake?.isInitialized && stake.stakedAmount > 0n;
@@ -44,19 +34,6 @@ export const PartnershipStaking: FC<Props> = ({
     stake !== null && !stake.isInitialized && stake.stakedAmount === 0n;
   const tierInfo = TIER_INFO.find((t) => t.tier === stake?.tier);
   const hasReferralBalance = stake && stake.referralBalance > 0n;
-
-  const handleStake = async () => {
-    const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) return;
-
-    setLoading(true);
-    try {
-      await onStake(parsedAmount);
-      setAmount("");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleUnstake = async () => {
     setLoading(true);
@@ -85,53 +62,18 @@ export const PartnershipStaking: FC<Props> = ({
     }
   };
 
+  if (!connected || (!hasStake && !hasEmptyPda)) return null;
+
   return (
     <div
       id="partnership"
       className="bg-gray-800 rounded-xl p-6 border border-gray-700"
     >
-      <h2 className="text-xl font-bold text-white mb-4">Partnership Staking</h2>
-      <p className="text-gray-400 text-sm mb-6">
-        Become a partner and earn referral revenue. Higher tiers unlock greater
-        revenue share.
-      </p>
-
-      {/* Tier info - clickable to auto-fill amount */}
-      <div className="grid grid-cols-3 gap-2 mb-6">
-        {TIER_INFO.map((info) => {
-          const tierAmount = info.min / 10 ** UNSYS_DECIMALS;
-          const isSelected = amount === tierAmount.toString();
-          const isCurrentTier = stake?.tier === info.tier;
-
-          return (
-            <button
-              key={info.tier}
-              type="button"
-              onClick={() => !hasStake && setAmount(tierAmount.toString())}
-              disabled={hasStake}
-              className={`rounded-lg p-3 border text-left transition-all ${
-                isCurrentTier
-                  ? "bg-purple-900/30 border-purple-500"
-                  : isSelected
-                    ? "bg-purple-900/20 border-purple-400"
-                    : "bg-gray-900 border-gray-700 hover:border-purple-500/50 hover:bg-gray-800"
-              } ${!hasStake ? "cursor-pointer" : "cursor-default"}`}
-            >
-              <div className="text-sm font-semibold text-white">
-                {info.label}
-              </div>
-              <div className="text-xs text-gray-400">
-                {formatUnsys(info.min)}+ UNSYS
-              </div>
-              <div className="text-xs text-purple-400">{info.share} share</div>
-            </button>
-          );
-        })}
-      </div>
+      <h2 className="text-xl font-bold text-white mb-4">Partnership Position</h2>
 
       {!connected ? (
         <div className="text-center py-8 text-gray-500">
-          Connect your wallet to stake
+          Connect your wallet to view existing positions.
         </div>
       ) : hasStake ? (
         <div className="space-y-4">
@@ -170,9 +112,7 @@ export const PartnershipStaking: FC<Props> = ({
               </button>
             </div>
             <p className="text-xs text-gray-500 mt-2">
-              Share this wallet address as your referral code. Users you refer
-              across UNSYS platform tools will earn you revenue based on your
-              tier.
+              Your existing referral address.
             </p>
           </div>
 
@@ -212,8 +152,8 @@ export const PartnershipStaking: FC<Props> = ({
         <div className="space-y-4">
           <div className="bg-yellow-900/20 border border-yellow-500/30 rounded-lg p-4">
             <p className="text-sm text-yellow-300">
-              You have an empty partnership account from a previous stake. Close
-              it first to reclaim rent, then you can stake again.
+              You have an empty partnership account from a previous stake. You can
+              close it to reclaim rent.
             </p>
           </div>
           <button
@@ -224,30 +164,7 @@ export const PartnershipStaking: FC<Props> = ({
             {loading ? "Processing..." : "Close Empty Account"}
           </button>
         </div>
-      ) : (
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm text-gray-400 mb-2">
-              Amount (UNSYS) - Min 1,000,000
-            </label>
-            <input
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="1000000"
-              className="w-full bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-            />
-          </div>
-
-          <button
-            onClick={handleStake}
-            disabled={loading || !amount}
-            className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 text-white font-semibold py-3 px-4 rounded-lg transition-colors"
-          >
-            {loading ? "Processing..." : "Become Partner"}
-          </button>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 };

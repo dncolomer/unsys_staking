@@ -1,26 +1,19 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Transaction } from "@solana/web3.js";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { Header } from "@/components/Header";
-import { StatsCard } from "@/components/StatsCard";
 import { DividendStaking } from "@/components/DividendStaking";
 import { PartnershipStaking } from "@/components/PartnershipStaking";
 import { DataProviderStaking } from "@/components/DataProviderStaking";
 import { useGlobalConfig } from "@/hooks/useGlobalConfig";
 import { useUserStakes } from "@/hooks/useUserStakes";
-import { formatUnsys, formatUsdc } from "@/lib/constants";
 import {
-  createStakeDividendsTransaction,
-  createIncreaseDividendStakeTransaction,
   createUnstakeDividendsTransaction,
   createClaimDividendsTransaction,
-  createStakePartnershipTransaction,
   createUnstakePartnershipTransaction,
   createClaimReferralTransaction,
   createClosePartnershipStakeTransaction,
-  createStakeDataProviderTransaction,
   createUnstakeDataProviderTransaction,
 } from "@/lib/transactions";
 import { sendAndConfirm, txErrorMessage } from "@/lib/send";
@@ -28,111 +21,17 @@ import { sendAndConfirm, txErrorMessage } from "@/lib/send";
 export default function Home() {
   const { connection } = useConnection();
   const { publicKey, sendTransaction } = useWallet();
-  const {
-    config,
-    loading: configLoading,
-    refetch: refetchConfig,
-  } = useGlobalConfig();
+  const { config, refetch: refetchConfig } = useGlobalConfig();
   const {
     dividendStake,
     partnershipStake,
     dataProviderStake,
+    loading: stakesLoading,
+    error: stakesError,
     refetch: refetchStakes,
   } = useUserStakes();
 
   const [txStatus, setTxStatus] = useState<string | null>(null);
-
-  const handleStakeDividends = useCallback(
-    async (amount: number, lockMonths: number) => {
-      if (!publicKey) return;
-
-      try {
-        setTxStatus("Building transaction...");
-        const tx = await createStakeDividendsTransaction(
-          connection,
-          publicKey,
-          amount,
-          lockMonths,
-        );
-
-        setTxStatus("Please approve the transaction in your wallet...");
-        await sendAndConfirm(connection, tx, sendTransaction, () =>
-          setTxStatus("Confirming transaction..."),
-        );
-
-        setTxStatus("Success!");
-        await Promise.all([refetchConfig(), refetchStakes()]);
-        setTimeout(() => setTxStatus(null), 3000);
-      } catch (err: unknown) {
-        console.error("Stake error:", err);
-        setTxStatus(`Error: ${txErrorMessage(err)}`);
-        setTimeout(() => setTxStatus(null), 8000);
-      }
-    },
-    [connection, publicKey, sendTransaction, refetchConfig, refetchStakes],
-  );
-
-  const handleIncreaseDividends = useCallback(
-    async (additionalAmount: number, lockMonths: number) => {
-      if (!publicKey) return;
-
-      try {
-        setTxStatus("Building transaction...");
-        const tx = new Transaction();
-
-        const pendingReward =
-          dividendStake &&
-          config &&
-          config.totalDividendShares > 0n &&
-          dividendStake.lastClaimEpoch < config.dividendEpoch &&
-          config.epochDividendSnapshot > 0n
-            ? (dividendStake.shares * config.epochDividendSnapshot) /
-              config.totalDividendShares
-            : 0n;
-
-        if (pendingReward > 0n) {
-          const claimTx = await createClaimDividendsTransaction(
-            connection,
-            publicKey,
-          );
-          claimTx.instructions.forEach((ix) => tx.add(ix));
-        }
-
-        const increaseTx = await createIncreaseDividendStakeTransaction(
-          connection,
-          publicKey,
-          additionalAmount,
-          lockMonths,
-        );
-        increaseTx.instructions.forEach((ix) => tx.add(ix));
-
-        tx.feePayer = publicKey;
-        tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
-
-        setTxStatus("Please approve the transaction in your wallet...");
-        await sendAndConfirm(connection, tx, sendTransaction, () =>
-          setTxStatus("Confirming transaction..."),
-        );
-
-        setTxStatus("Success!");
-        await Promise.all([refetchConfig(), refetchStakes()]);
-        setTimeout(() => setTxStatus(null), 3000);
-      } catch (err: unknown) {
-        console.error("Increase stake error:", err);
-        setTxStatus(`Error: ${txErrorMessage(err)}`);
-        setTimeout(() => setTxStatus(null), 8000);
-      }
-    },
-    [
-      connection,
-      publicKey,
-      sendTransaction,
-      refetchConfig,
-      refetchStakes,
-      dividendStake,
-      config,
-    ],
-  );
 
   const handleUnstakeDividends = useCallback(async () => {
     if (!publicKey) return;
@@ -177,35 +76,6 @@ export default function Home() {
       setTimeout(() => setTxStatus(null), 8000);
     }
   }, [connection, publicKey, sendTransaction, refetchConfig, refetchStakes]);
-
-  const handleStakePartnership = useCallback(
-    async (amount: number) => {
-      if (!publicKey) return;
-
-      try {
-        setTxStatus("Building transaction...");
-        const tx = await createStakePartnershipTransaction(
-          connection,
-          publicKey,
-          amount,
-        );
-
-        setTxStatus("Please approve the transaction in your wallet...");
-        await sendAndConfirm(connection, tx, sendTransaction, () =>
-          setTxStatus("Confirming transaction..."),
-        );
-
-        setTxStatus("Success!");
-        await refetchStakes();
-        setTimeout(() => setTxStatus(null), 3000);
-      } catch (err: unknown) {
-        console.error("Partnership stake error:", err);
-        setTxStatus(`Error: ${txErrorMessage(err)}`);
-        setTimeout(() => setTxStatus(null), 8000);
-      }
-    },
-    [connection, publicKey, sendTransaction, refetchStakes],
-  );
 
   const handleUnstakePartnership = useCallback(async () => {
     if (!publicKey) return;
@@ -269,7 +139,7 @@ export default function Home() {
         setTxStatus("Confirming transaction..."),
       );
 
-      setTxStatus("Account closed! You can now stake again.");
+      setTxStatus("Account closed.");
       await refetchStakes();
       setTimeout(() => setTxStatus(null), 3000);
     } catch (err: unknown) {
@@ -278,35 +148,6 @@ export default function Home() {
       setTimeout(() => setTxStatus(null), 8000);
     }
   }, [connection, publicKey, sendTransaction, refetchStakes]);
-
-  const handleStakeDataProvider = useCallback(
-    async (amount: number) => {
-      if (!publicKey) return;
-
-      try {
-        setTxStatus("Building transaction...");
-        const tx = await createStakeDataProviderTransaction(
-          connection,
-          publicKey,
-          amount,
-        );
-
-        setTxStatus("Please approve the transaction in your wallet...");
-        await sendAndConfirm(connection, tx, sendTransaction, () =>
-          setTxStatus("Confirming transaction..."),
-        );
-
-        setTxStatus("Success! Awaiting admin validation.");
-        await refetchStakes();
-        setTimeout(() => setTxStatus(null), 3000);
-      } catch (err: unknown) {
-        console.error("Data provider stake error:", err);
-        setTxStatus(`Error: ${txErrorMessage(err)}`);
-        setTimeout(() => setTxStatus(null), 8000);
-      }
-    },
-    [connection, publicKey, sendTransaction, refetchStakes],
-  );
 
   const handleUnstakeDataProvider = useCallback(async () => {
     if (!publicKey) return;
@@ -349,28 +190,14 @@ export default function Home() {
       )}
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stats overview */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-          <StatsCard
-            title="Total Staked Shares"
-            value={
-              configLoading
-                ? "Loading..."
-                : formatUnsys(config?.totalDividendShares || 0n)
-            }
-            subtitle="Dividend pool shares"
-          />
-          <StatsCard
-            title="Current Dividend Pool"
-            value={
-              configLoading
-                ? "Loading..."
-                : `${formatUsdc(config?.epochDividendPool || 0n)} USDC`
-            }
-            subtitle={`Epoch ${config?.dividendEpoch?.toString() || "0"}`}
-            note="Refilled monthly with the overall platform distributable revenue."
-          />
-        </div>
+        <section className="bg-gray-800 rounded-xl p-8 border border-gray-700 mb-8">
+          <h1 className="text-3xl font-bold text-white mb-4">Staking is closed</h1>
+          <p className="text-gray-300">
+            $UNSYS staking is closed to new participation. $UNSYS continues as a
+            utility and access token for Uncertain Systems. Existing commitments
+            will be honored.
+          </p>
+        </section>
 
         {/* Program status */}
         {config?.paused && (
@@ -381,33 +208,49 @@ export default function Home() {
           </div>
         )}
 
-        {/* Staking sections */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <DividendStaking
-            stake={dividendStake}
-            config={config}
-            onStake={handleStakeDividends}
-            onIncrease={handleIncreaseDividends}
-            onUnstake={handleUnstakeDividends}
-            onClaim={handleClaimDividends}
-          />
-          <PartnershipStaking
-            stake={partnershipStake}
-            onStake={handleStakePartnership}
-            onUnstake={handleUnstakePartnership}
-            onClaimReferral={handleClaimReferral}
-            onClose={handleClosePartnership}
-          />
-        </div>
-
-        {/* Data Provider section */}
-        <div className="mt-8">
-          <DataProviderStaking
-            stake={dataProviderStake}
-            onStake={handleStakeDataProvider}
-            onUnstake={handleUnstakeDataProvider}
-          />
-        </div>
+        <section id="existing-positions">
+          <h2 className="text-xl font-bold text-white mb-4">Existing positions</h2>
+          {!publicKey ? (
+            <p className="text-gray-400">
+              Connect your wallet to view existing positions, unstake or claim.
+            </p>
+          ) : stakesError ? (
+            <p className="text-red-300">
+              Could not load existing positions. Please refresh the page to try
+              again.
+            </p>
+          ) : null}
+          {publicKey && stakesLoading && !dividendStake && !partnershipStake && !dataProviderStake && (
+            <p className="text-gray-400 mb-4">Loading positions...</p>
+          )}
+          {publicKey && !stakesLoading && !stakesError &&
+            !(dividendStake?.isInitialized && dividendStake.amount > 0n) &&
+            !(partnershipStake?.isInitialized && partnershipStake.stakedAmount > 0n) &&
+            !(partnershipStake && !partnershipStake.isInitialized && partnershipStake.stakedAmount === 0n) &&
+            !(dataProviderStake?.isInitialized && dataProviderStake.stakedAmount > 0n) && (
+              <p className="text-gray-400">
+                No existing positions found for this wallet.
+              </p>
+            )}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <DividendStaking
+              stake={dividendStake}
+              config={config}
+              onUnstake={handleUnstakeDividends}
+              onClaim={handleClaimDividends}
+            />
+            <PartnershipStaking
+              stake={partnershipStake}
+              onUnstake={handleUnstakePartnership}
+              onClaimReferral={handleClaimReferral}
+              onClose={handleClosePartnership}
+            />
+            <DataProviderStaking
+              stake={dataProviderStake}
+              onUnstake={handleUnstakeDataProvider}
+            />
+          </div>
+        </section>
 
         {/* Footer */}
         <footer className="mt-16 py-8 border-t border-gray-800 text-center text-gray-500 text-sm">
